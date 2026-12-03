@@ -12,6 +12,27 @@ import type { TeamWorkspace } from "./teams.ts";
 type Rec = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+function mergeProjectComments(mine: Rec, theirs: Rec): Rec {
+  const comments = [...((mine.comments as Rec[] | undefined) ?? [])];
+  const ids = new Set(comments.map((comment) => String(comment.id)));
+  for (const comment of (theirs.comments as Rec[] | undefined) ?? []) {
+    if (!ids.has(String(comment.id))) {
+      comments.push(comment);
+      ids.add(String(comment.id));
+    }
+  }
+  comments.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const merged = { ...mine };
+  if (comments.length) merged.comments = comments;
+  else delete merged.comments;
+  return merged;
+}
+
+function withoutProjectComments(record: Rec): Rec {
+  const { comments: _comments, ...rest } = record;
+  return rest;
+}
+
 /** Lists merged by key. Allocations and capacity overrides are keyed by what makes them unique. */
 const LISTS: { kind: keyof Plan; key: (x: Rec) => string; label: (x: Rec, plan: Plan) => string }[] = [
   { kind: "people", key: (x) => String(x.id), label: (x) => String(x.name ?? "Person") },
@@ -66,9 +87,14 @@ function mergeList(
         out.fromTheirs++;
       } else if (b && same(t, b)) result.push(m);
       else {
+        const mergedProject =
+          kind === "projects" ? mergeProjectComments(m, t) : m;
+        const onlyCommentsDiffer =
+          kind === "projects" &&
+          same(withoutProjectComments(m), withoutProjectComments(t));
         // Changed on both sides (or added on both without a base): keep mine, set theirs aside.
-        result.push(m);
-        conflict(k, m, "changed on both sides", t);
+        result.push(mergedProject);
+        if (!onlyCommentsDiffer) conflict(k, m, "changed on both sides", t);
       }
     } else if (m && !t) {
       if (!b) result.push(m); // added here

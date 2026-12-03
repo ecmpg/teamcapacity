@@ -63,6 +63,7 @@ import {
   type Status,
   type ProjectStatus,
   type Project,
+  type ProjectComment,
   type Person,
   type Kind,
   type AssignmentTask,
@@ -93,6 +94,8 @@ import {
   involvementSignal,
   type Assignment,
   PROJECT_ABBR_MAX,
+  PROJECT_COMMENTS_MAX,
+  PROJECT_COMMENT_TEXT_MAX,
   ROLE_TEXT_MAX,
   roleName,
   type RoleEntry,
@@ -824,6 +827,20 @@ function App() {
     fn(next);
     change(next, message);
   };
+  const addProjectComment = (projectId: string, text: string) =>
+    patch((p) => {
+      const target = p.projects.find((x) => x.id === projectId);
+      if (!target) throw new Error("Project not found.");
+      target.comments ??= [];
+      if (target.comments.length >= PROJECT_COMMENTS_MAX)
+        throw new Error("This project has reached its comment limit.");
+      const comment: ProjectComment = {
+        id: uid(),
+        text: text.slice(0, PROJECT_COMMENT_TEXT_MAX),
+        createdAt: new Date().toISOString(),
+      };
+      target.comments.push(comment);
+    }, "Comment added");
   const removeAssignment = (id: string) => {
     const a = plan.assignments.find((x) => x.id === id);
     const who = a && plan.people.find((x) => x.id === a.personId)?.name;
@@ -2546,6 +2563,7 @@ function App() {
               week={week}
               open={open}
               initialStage={filter}
+              onAddComment={addProjectComment}
               onAddTeam={(id) => patch((p) => void addWholeTeam(p, id), "Whole team added")}
               onRemove={removeAssignment}
             />
@@ -2729,6 +2747,7 @@ function App() {
           week={week}
           onClose={() => setModal((m) => m?.back ?? null)}
           open={open}
+          onAddComment={addProjectComment}
           patch={patch}
           change={change}
           backup={backup}
@@ -2987,6 +3006,7 @@ interface EditorProps {
   week: string;
   onClose: () => void;
   open: (m: ModalState) => void;
+  onAddComment: (projectId: string, text: string) => void;
   patch: (fn: (p: Plan) => void, message?: string) => void;
   change: (p: Plan, message?: string) => void;
   backup: () => void;
@@ -3258,7 +3278,7 @@ function HomeSettings() {
 }
 
 function Editors(props: EditorProps) {
-  const { modal, plan, onClose, open, patch, change, backup } = props;
+  const { modal, plan, onClose, open, onAddComment, patch, change, backup } = props;
   const [error, setError] = useState("");
   const person = plan.people.find((p) => p.id === (modal.id ?? modal.personId));
   const [photoDraft, setPhotoDraft] = useState<string | undefined>(modal.type === "person" ? person?.photo : undefined);
@@ -4729,6 +4749,7 @@ function Editors(props: EditorProps) {
             project={project}
             week={props.week}
             open={(m) => open({ ...m, back: m.back ? self : undefined } as ModalState)}
+            onAddComment={(text) => onAddComment(project.id, text)}
             onAddTeam={() => patch((p) => void addWholeTeam(p, project.id), "Whole team added")}
             onRemove={(id) =>
               patch((p) => {

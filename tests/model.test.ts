@@ -30,6 +30,8 @@ import {
   cleanList,
   renameOnProjects,
   DEFAULT_TYPES,
+  PROJECT_COMMENTS_MAX,
+  PROJECT_COMMENT_TEXT_MAX,
   type Plan,
 } from "../src/model.ts";
 import { importExcel, excelBuffer } from "../src/excel.ts";
@@ -135,6 +137,23 @@ test("backup validation rejects broken links, duplicate records and invalid capa
     week: "2026-11-17",
     hours: 5,
   });
+  assert.throws(() => validatePlan(p));
+});
+test("backup validation preserves valid project comments and rejects invalid ones", () => {
+  const p = clone(seed);
+  p.projects[0].comments = [
+    { id: "comment-1", text: "Discuss the next milestone.", createdAt: "2026-12-03T14:30:00.000Z" },
+  ];
+  assert.deepEqual(validatePlan(p).projects[0].comments, p.projects[0].comments);
+  p.projects[0].comments[0].text = " ".repeat(1);
+  assert.throws(() => validatePlan(p));
+  p.projects[0].comments[0].text = "x".repeat(PROJECT_COMMENT_TEXT_MAX + 1);
+  assert.throws(() => validatePlan(p));
+  p.projects[0].comments = Array.from({ length: PROJECT_COMMENTS_MAX + 1 }, (_, i) => ({
+    id: `comment-${i}`,
+    text: "Comment",
+    createdAt: "2026-12-03T14:30:00.000Z",
+  }));
   assert.throws(() => validatePlan(p));
 });
 test("Monday week arithmetic crosses year and daylight saving boundaries", () => {
