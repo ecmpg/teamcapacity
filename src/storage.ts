@@ -47,6 +47,40 @@ export async function saveWorkspace(workspace: TeamWorkspace): Promise<void> {
     };
   });
 }
+export interface SharedCache {
+  workspace: TeamWorkspace;
+  base: TeamWorkspace;
+}
+export async function loadSharedCache(key: string): Promise<SharedCache | undefined> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("plans", "readonly");
+    const request = tx.objectStore("plans").get(`server:${key}`);
+    tx.oncomplete = () => {
+      db.close();
+      resolve(request.result);
+    };
+    tx.onerror = tx.onabort = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+export async function saveSharedCache(key: string, value: SharedCache): Promise<void> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("plans", "readwrite");
+    tx.objectStore("plans").put(value, `server:${key}`);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = tx.onabort = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
 /** The last version this computer read from or wrote to a shared file (v30), the base for merging. */
 export async function loadSyncBase<T>(key: string): Promise<T | undefined> {
   try {

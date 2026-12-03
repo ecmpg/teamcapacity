@@ -162,6 +162,8 @@ import { MilestoneEditor, toDrafts, fromDrafts, type MilestoneDraft } from "./mi
 import {
   loadWorkspace,
   saveWorkspace,
+  loadSharedCache,
+  saveSharedCache,
   download,
   canPickFile,
   loadAutosaveHandle,
@@ -174,6 +176,7 @@ import {
   saveSyncBase,
   type FileHandle,
 } from "./storage";
+import { SharedSync } from "./shared-sync";
 import {
   type TeamWorkspace,
   type TeamSetup,
@@ -494,6 +497,7 @@ function planHash(p: Plan): string {
   return `${text.length}-${h.toString(16)}`;
 }
 const backupKey = (teamId: string) => `tc-backup-${teamId}`;
+const sharedMode = !!(window as Window & { __TEAM_CAPACITY_SHARED__?: boolean }).__TEAM_CAPACITY_SHARED__;
 function backedUp(teamId: string, p: Plan): boolean {
   try {
     return localStorage.getItem(backupKey(teamId)) === planHash(p);
@@ -585,8 +589,54 @@ function App() {
   const serial = useRef(Promise.resolve());
   const revision = useRef(0);
   const [retry, setRetry] = useState(0);
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+  const pausedRef = useRef(false);
+  pausedRef.current = !!modal || !!teamDialog || !!guard;
+  const sharedRef = useRef<SharedSync | null>(null);
   useEffect(() => {
     let active = true;
+    if (sharedMode) {
+      let key = sessionStorage.getItem("tc-shared-session");
+      if (!key) {
+        key = uid();
+        sessionStorage.setItem("tc-shared-session", key);
+      }
+      const cacheKey = key;
+      const sync = new SharedSync({
+        load: () => loadSharedCache(cacheKey),
+        save: (value) => saveSharedCache(cacheKey, value),
+        fetch: window.fetch.bind(window),
+        current: () => workspaceRef.current,
+        paused: () => pausedRef.current,
+        publish: (value) => {
+          workspaceRef.current = value;
+          setWorkspace(value);
+        },
+        status: setSaveStatus,
+        conflicts: (count) => setToast(`${count} conflicting ${count === 1 ? "change" : "changes"} set aside in Settings > Data and backups.`),
+      });
+      sharedRef.current = sync;
+      sync.start().then(() => {
+        if (active) {
+          setReady(true);
+          setSaveStatus("Saving");
+          void sync.sync();
+        }
+      }).catch((e) => {
+        if (active) {
+          setFatal(`Shared data could not be loaded: ${e.message}. Reconnect and reload; the demo below is not saved.`);
+          setSaveStatus("Not saved");
+        }
+      });
+      const timer = setInterval(() => void sync.sync(), 2000);
+      return () => {
+        active = false;
+        sync.stop();
+        clearInterval(timer);
+        if (sharedRef.current === sync) sharedRef.current = null;
+      };
+    }
     loadWorkspace(seed as Plan, SEED_TEAM)
       .then((value) => {
         if (active) {
@@ -608,6 +658,11 @@ function App() {
   }, []);
   useEffect(() => {
     if (!ready) return;
+    if (sharedMode) {
+      sharedRef.current?.update(workspaceRef.current);
+      void sharedRef.current?.sync();
+      return;
+    }
     const current = ++revision.current;
     setSaveStatus("Saving");
     const timer = setTimeout(() => {
@@ -627,8 +682,6 @@ function App() {
   useEffect(() => {
     if (canPickFile()) loadAutosaveHandle().then((h) => h && setAutoHandle(h));
   }, []);
-  const workspaceRef = useRef(workspace);
-  workspaceRef.current = workspace;
   const autoBusy = useRef(false);
   const autoSaveNow = async (manual = false, handle: FileHandle | undefined = autoHandle) => {
     // v34: one save at a time, so a timed save and "Merge and save now" cannot write over each other.
@@ -854,7 +907,7 @@ function App() {
       setWorkspace(r.workspace);
       if (r.wasActive) resetTeamView();
       setUndo(null);
-      notify(`${teamAbbr(r.removed.plan, r.removed.name)} removed from this browser`);
+      notify(`${teamAbbr(r.removed.plan, r.removed.name)} removed from the workspace`);
       setRemovedTeam({ team: r.removed, index: r.index, wasActive: r.wasActive }); // after notify, which clears it
     } catch (e) {
       notify((e as Error).message);
@@ -1308,7 +1361,7 @@ function App() {
                   </div>
                   <div>
                     <dt>Storage</dt>
-                    <dd>{saveStatus} · This browser and device</dd>
+                    <dd>{saveStatus} · {sharedMode ? "Shared server" : "This browser and device"}</dd>
                   </div>
                   <div>
                     <dt>Planning week</dt>
@@ -1404,7 +1457,7 @@ function App() {
             License
           </button>
           <div className="sidebar-footer">
-            <span>Saved in this browser</span>
+            <span>{sharedMode ? "Shared server" : "Saved in this browser"}</span>
             <button className="text-btn" onClick={backup}>
               <ArrowDownToLine size={13} />
               Backup
@@ -1561,8 +1614,9 @@ function App() {
           {saveStatus === "Save failed" && (
             <div className="alert danger">
               <AlertCircle size={18} />
-              Your latest changes have not been saved. Download a backup or
-              retry saving.
+              {sharedMode
+                ? "Could not sync or save changes. Keep this tab open, check the connection, and download a backup."
+                : "Your latest changes have not been saved. Download a backup or retry saving."}
             </div>
           )}
           <input
@@ -2508,7 +2562,7 @@ function App() {
             <span>{APP_NAME} {APP_VERSION} · © 2026 {AUTHOR}</span>
             <span>
               <HardDrive size={12} />
-              Private workspace · Data stored on this device
+              {sharedMode ? "Shared workspace · Data stored on the server" : "Private workspace · Data stored on this device"}
             </span>
           </footer>
         </main>
@@ -2565,7 +2619,7 @@ function App() {
           <div className="dialog-body">
             <p className="form-intro">
               {activeTeam.name} has changes since its last backup file. Your
-              data stays in this browser, but a backup file is the safe copy
+              {sharedMode ? "the shared server stores your data, but a backup file is the safe copy" : "data stays in this browser, but a backup file is the safe copy"}
               before you {guard.label}.
             </p>
           </div>
@@ -2641,7 +2695,7 @@ function App() {
             <div className="alert danger">
               <AlertCircle size={18} />
               <span>
-                This replaces all teams in this browser. Download an all-teams
+                This replaces all teams in {sharedMode ? "the shared workspace for everyone" : "this browser"}. Download an all-teams
                 backup first to keep your current workspace.
               </span>
             </div>
@@ -2782,8 +2836,8 @@ function TeamDialog({
                 <button
                   type="button"
                   className="icon-btn team-remove"
-                  aria-label={`Remove ${teamAbbr(team.plan, team.name)} from this browser`}
-                  title={only ? "The last team cannot be removed" : "Remove this team from this browser"}
+                  aria-label={`Remove ${teamAbbr(team.plan, team.name)} from the workspace`}
+                  title={only ? "The last team cannot be removed" : "Remove this team from the workspace"}
                   disabled={only}
                   aria-expanded={confirmId === team.id}
                   onClick={() => setConfirmId(confirmId === team.id ? null : team.id)}
@@ -2793,7 +2847,7 @@ function TeamDialog({
                 {confirmId === team.id && (
                   <div className="team-remove-confirm" role="group" aria-label={`Remove ${teamAbbr(team.plan, team.name)}`}>
                     <p>
-                      Remove <b>{teamAbbr(team.plan, team.name)}</b> from this browser? Its {team.plan.people.length} people,{" "}
+                      Remove <b>{teamAbbr(team.plan, team.name)}</b> from the workspace{sharedMode ? " for everyone" : ""}? Its {team.plan.people.length} people,{" "}
                       {team.plan.projects.length} projects and all assignments are deleted here. Files saved on disk or
                       OneDrive are not touched.
                     </p>
@@ -3444,14 +3498,13 @@ function Editors(props: EditorProps) {
           </p>
           <h3>Sharing with colleagues</h3>
           <p>
-            Save the team as a JSON file in a shared folder. In Chrome, Edge, Arc and Opera the app can
-            keep writing to that file and merges changes from colleagues record by record. In Safari and
-            Firefox each save downloads a copy.
+            {sharedMode
+              ? "Changes are shared through the server automatically. Conflicting versions are kept in Settings, Data and backups."
+              : "Save the team as a JSON file in a shared folder. In Chrome, Edge, Arc and Opera the app can keep writing to that file and merges changes from colleagues record by record. In Safari and Firefox each save downloads a copy."}
           </p>
           <h3>Keep a backup</h3>
           <p>
-            Data is stored in this browser, on this device. Browser data
-            deletion removes all local teams. Download all-teams JSON backups
+            {sharedMode ? "Data is shared through the server." : "Data is stored in this browser, on this device. Browser data deletion removes all local teams."} Download all-teams JSON backups
             regularly; you can also export and reimport a complete Excel
             workbook.
           </p>
@@ -6667,6 +6720,7 @@ createRoot(document.getElementById("root")!).render(
 );
 if (
   "serviceWorker" in navigator &&
+  !sharedMode &&
   import.meta.env.PROD &&
   location.protocol.startsWith("http")
 )
