@@ -56,7 +56,7 @@ sends the chosen place to Open-Meteo. The public online version stores data only
 
 ## Host a shared workspace
 
-On a persistent server with Node.js 22.18 or newer:
+On a persistent server with Node.js 20.19+ (20.x) or 22.12+:
 
 ```sh
 npm ci
@@ -70,7 +70,8 @@ app itself has no login or per-user permissions: anyone who can reach it can rea
 delete all teams. Do not expose it directly to the internet. Set `PORT`, `HOST`, or `DATA_FILE`
 as needed; the default data file is `data/workspace.json`. Use a persistent writable disk, run
 only one server process per data file, and back up that file regularly. Do not edit the file
-while the server is running.
+while the server is running. Run `npm run build` after updating the code and before starting the
+server: it creates both the web app and the server's JavaScript data validation module.
 
 Everyone using the server URL shares one workspace. Changes normally appear within a few seconds;
 sync pauses while a dialog is open to protect unfinished edits. Concurrent changes to the same
@@ -95,10 +96,11 @@ website/      the GitHub Pages site (built by scripts/build_site.py)
 ```
 
 ```
-npm ci                              # Node.js 22.18 or newer
+npm ci                              # Node.js 20.19+ (20.x) or 22.12+; tests need 22.18+
 npm run dev                         # development server on 127.0.0.1
 npm test                            # the test suite
-npm run build                       # dist/index.html, the whole app in one file
+npm run build                       # dist/index.html and the server validation module
+npm run test:server                 # check server startup after building
 npm start                           # serve a shared workspace on 127.0.0.1:3000
 node scripts/screenshots.cjs        # screenshots of the demo teams into docs/images (Playwright)
 python3 scripts/build_site.py       # website/ with the app, guide, guide PDF and ZIP (pandoc, Playwright)

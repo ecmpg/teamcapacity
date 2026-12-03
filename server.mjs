@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, mkdir, open, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { createWorkspace, validateWorkspace } from "./src/teams.ts";
+import { createWorkspace, validateWorkspace } from "./dist/teams.mjs";
 
 const dataFile = resolve(process.env.DATA_FILE || "data/workspace.json");
 const port = Number(process.env.PORT || 3000);
@@ -96,4 +96,4 @@ const server = createServer(async (req, res) => {
     else res.destroy();
   }
 });
-server.listen(port, host, () => console.log(`Team capacity listening on http://${host}:${port}`));
+server.listen(port, host, () => console.log(`Team capacity listening on http://${host}:${server.address().port}`));
