@@ -43,6 +43,7 @@ import { DependencyMap } from "./depmap";
 import {
   type Plan,
   type Project,
+  type ProjectComment,
   type ProjectStatus,
   type Kind,
   type Person,
@@ -89,6 +90,8 @@ import {
   taskLibrary,
   tracksCapacity,
   uid,
+  PROJECT_COMMENTS_MAX,
+  PROJECT_COMMENT_TEXT_MAX,
   personLoad,
   analyticsData,
   anMeasureLabels,
@@ -2200,6 +2203,7 @@ export function ProjectsView({
   week,
   open,
   initialStage = "all",
+  onAddComment,
   onAddTeam,
   onRemove,
 }: {
@@ -2207,6 +2211,7 @@ export function ProjectsView({
   week: string;
   open: Open;
   initialStage?: string;
+  onAddComment: (projectId: string, text: string) => void;
   onAddTeam?: (projectId: string) => void;
   onRemove?: (assignmentId: string) => void;
 }) {
@@ -2505,6 +2510,7 @@ export function ProjectsView({
                 project={pickedProject}
                 week={week}
                 open={(m) => open({ ...m, back: undefined })}
+                onAddComment={(text) => onAddComment(pickedProject.id, text)}
                 onAddTeam={() => onAddTeam?.(pickedProject.id)}
                 onRemove={onRemove}
               />
@@ -4204,6 +4210,7 @@ export function ProjectDetail({
   project: p,
   week,
   open,
+  onAddComment,
   onAddTeam,
   onRemove,
 }: {
@@ -4211,10 +4218,12 @@ export function ProjectDetail({
   project: Project;
   week: string;
   open: Open;
+  onAddComment: (text: string) => void;
   onAddTeam: () => void;
   /** Take a person off this project (with Undo in the toast). */
   onRemove?: (assignmentId: string) => void;
 }) {
+  const [commentDraft, setCommentDraft] = useState("");
   const acc = accentOf(p, false);
   const track = tracksCapacity(plan);
   const self: OpenArg = { type: "projectView", id: p.id };
@@ -4413,6 +4422,52 @@ export function ProjectDetail({
           <p className="pdetail-notes">{p.notes}</p>
         </section>
       )}
+      <section className="pdetail-section">
+        <h3>Comments{p.comments?.length ? ` (${p.comments.length})` : ""}</h3>
+        <form
+          className="pdetail-comment-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const text = commentDraft.trim();
+            if (!text || (p.comments?.length ?? 0) >= PROJECT_COMMENTS_MAX) return;
+            onAddComment(text);
+            setCommentDraft("");
+          }}
+        >
+          <label className="field">
+            Add a comment
+            <textarea
+              value={commentDraft}
+              onChange={(e) => setCommentDraft(e.target.value)}
+              maxLength={PROJECT_COMMENT_TEXT_MAX}
+              placeholder="Write a comment about this project"
+              rows={3}
+              required
+              disabled={(p.comments?.length ?? 0) >= PROJECT_COMMENTS_MAX}
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={!commentDraft.trim() || (p.comments?.length ?? 0) >= PROJECT_COMMENTS_MAX}
+          >
+            <Plus size={14} />
+            Add comment
+          </button>
+        </form>
+        {(p.comments?.length ?? 0) > 0 ? (
+          <ol className="pdetail-comments">
+            {p.comments!.map((comment: ProjectComment) => (
+              <li key={comment.id}>
+                <time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString()}</time>
+                <p>{comment.text}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">No comments yet.</p>
+        )}
+      </section>
       {!!p.dateLog?.length && (
         <section className="pdetail-section">
           <details>

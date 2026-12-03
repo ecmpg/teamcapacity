@@ -117,6 +117,7 @@ Projects can be shown as **cards** (click one for its overview), a **list** with
 deadline* column, a **timeline** and a **milestones** list. Filter by type, stage, team member,
 year, funder or centre, and sort by name, stage, dates or next deadline. Your own types, funders
 and stages are set in Settings, Project lists.
+The project overview also keeps a dated comment thread with the project.
 
 **Extensions.** On an ongoing project, *Add extension* sets a new end date with a reason. The
 original end is kept, and the dialog offers to move the open milestones and deadlines that sat at

@@ -2070,6 +2070,12 @@ p.pcard-tasks { font-size: 12px; }
 .pdetail-who small { font-size: 12px; color: var(--tertiary); }
 .pdetail-who .task-chips { margin-top: 4px; }
 .pdetail-notes { margin: 0; white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; color: var(--secondary); }
+.pdetail-comment-form { display: grid; justify-items: start; gap: 8px; margin-bottom: 12px; }
+.pdetail-comment-form .field { width: 100%; }
+.pdetail-comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pdetail-comments li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-secondary); }
+.pdetail-comments time { font-size: 11px; color: var(--tertiary); }
+.pdetail-comments p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; color: var(--secondary); }
 .pdetail-timeline .tl { margin: 0; }
 .pdetail .pcard-shared { font-size: 12.5px; }
 .pdetail summary { cursor: pointer; font-size: 13px; color: var(--secondary); }

@@ -258,7 +258,16 @@ export interface Project {
   roles?: RoleEntry[];
   /** Optional dated points within the project: milestones and deadlines. */
   milestones?: Milestone[];
+  /** Comments added from the project overview. */
+  comments?: ProjectComment[];
 }
+export interface ProjectComment {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+export const PROJECT_COMMENTS_MAX = 1000;
+export const PROJECT_COMMENT_TEXT_MAX = 5000;
 /** A person in a named role: a team member (personId) or someone outside the team (name). */
 export interface RoleEntry {
   role: string;
@@ -1216,6 +1225,8 @@ export function validatePlan(value: unknown): Plan {
   const validName = (s: unknown) =>
     typeof s === "string" && s.trim().length > 0 && s.length <= 500;
   const validNotes = (s: unknown) => typeof s === "string" && s.length <= 10000;
+  const validTimestamp = (s: unknown) =>
+    typeof s === "string" && Number.isFinite(Date.parse(s));
   for (const list of [p.people, p.projects, p.assignments, p.allocations]) {
     if (
       list.length > 100000 ||
@@ -1461,6 +1472,26 @@ export function validatePlan(value: unknown): Plan {
     )
   )
     throw new Error("Invalid milestone or deadline: each needs a title and a date.");
+  if (
+    p.projects.some(
+      (x) =>
+        x.comments !== undefined &&
+        (!Array.isArray(x.comments) ||
+          x.comments.length > PROJECT_COMMENTS_MAX ||
+          new Set(x.comments.map((c) => c?.id)).size !== x.comments.length ||
+          x.comments.some(
+            (c) =>
+              !c ||
+              typeof c !== "object" ||
+              !validId(c.id) ||
+              typeof c.text !== "string" ||
+              !c.text.trim() ||
+              c.text.length > PROJECT_COMMENT_TEXT_MAX ||
+              !validTimestamp(c.createdAt),
+          )),
+    )
+  )
+    throw new Error("Invalid project comments: each needs text and a timestamp.");
   const optDate = (v: unknown) => v === undefined || validDate(v);
   if (
     p.projects.some((x) => {

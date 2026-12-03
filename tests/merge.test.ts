@@ -43,6 +43,24 @@ test("merge: same record changed on both sides keeps mine and sets theirs aside,
   assert.equal(back.conflicts, undefined);
 });
 
+test("merge: comments added on both sides to one project are combined", () => {
+  const base = clone(seed);
+  const mine = clone(base);
+  const theirs = clone(base);
+  mine.projects[0].comments = [
+    { id: "comment-mine", text: "From me", createdAt: "2026-12-03T14:00:00.000Z" },
+  ];
+  theirs.projects[0].comments = [
+    { id: "comment-theirs", text: "From a colleague", createdAt: "2026-12-03T15:00:00.000Z" },
+  ];
+  const r = mergePlans(base, mine, theirs);
+  assert.equal(r.conflicts.length, 0);
+  assert.deepEqual(
+    r.merged.projects[0].comments?.map((comment) => comment.id),
+    ["comment-mine", "comment-theirs"],
+  );
+});
+
 test("merge: deletions follow the side that deleted, unless the other side changed it", () => {
   const base = clone(seed);
   const mine = clone(base);
