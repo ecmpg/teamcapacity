@@ -6,9 +6,9 @@ networking), who is on what, with an optional involvement percentage, tasks, mil
 deadlines. It gives the team leader and the team the same picture, as a starting point for
 conversations rather than a time sheet.
 
-It is one file, `Team capacity.html`, that you open in your web browser. There is nothing to
-install, no account and no server. Your teams are saved in the browser on your own computer, and
-you share them as files.
+The offline app is one file, `Team capacity.html`, that you open in your web browser without
+installing anything or creating an account. Teams are saved in your browser and shared as files.
+Alternatively, a self-hosted server provides a shared workspace.
 
 ![Home: what may be worth a look, the next dates and the team at a glance (the fictional Northfield demo team).](images/home.png)
 
@@ -211,7 +211,7 @@ current weather every 30 minutes. Only the place is sent, never team data.
 
 ## 10. Saving, sharing and backups
 
-The app saves every change in the browser you use (IndexedDB), on that computer. That is
+In offline mode the app saves every change in the browser you use (IndexedDB), on that computer. That is
 convenient but not a backup: clearing the browser's site data, a private window or another
 browser starts again with the demo team. So keep files:
 
@@ -221,8 +221,13 @@ browser starts again with the demo team. So keep files:
 - To open a file, use **Load team from JSON file** in the team switcher, or Settings, Data and
   backups.
 
-**Working together.** Each person opens the app on their own computer; there is no live server.
-To share one team:
+**Working together on a self-hosted server.** Everyone opening the server URL shares all teams.
+Changes normally appear within a few seconds; syncing pauses while a dialog is open. If a
+connection fails, keep the tab open until it says *Saved to server*, or download a backup. A
+recovery copy is retained for a reload in that tab. Importing an all-teams backup replaces the
+shared workspace for everyone. See the repository README for secure server setup and backups.
+
+**Working together without a server.** To share one team:
 
 1. Put the team's `.json` file in a shared folder, for example OneDrive or Teams.
 2. In **Chrome, Edge, Arc or Opera**, turn on Settings, Data and backups, **Auto-save to a file**
@@ -253,13 +258,13 @@ starting with *Team member*, one row per person and one column per project, with
 
 ## 12. Tips and questions
 
-**Is my data sent anywhere?** No. Teams live in your browser and in the files you save. The
-only network request is the optional weather, which sends the chosen place and nothing else. The
-online version on the website is the same file; it saves in your browser, never on the website.
+**Is my data sent anywhere?** In offline mode teams live in your browser and saved files. In
+self-hosted mode teams are sent to your shared server. Optional weather sends the chosen place
+and nothing else to Open-Meteo. The public website version saves in your browser, not on the website.
 
-**I opened the app and my team is gone.** You are probably in another browser or a private window, or the
-browser's site data was cleared. Each browser keeps its own copy. Load your last
-saved `.json` file, and turn on auto-save to a file to keep it current.
+**I opened the app and my team is gone.** In offline mode, you may be in another browser or a
+private window, or the browser's site data was cleared. Load your last saved `.json` file.
+For a shared workspace, check that you opened the correct server URL.
 
 **Can I track hours?** Yes, switch on *Capacity tracking* in Settings, General. You then set
 weekly working hours per person, plan hours per assignment and week, and get a Capacity page.

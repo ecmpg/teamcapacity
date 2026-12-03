@@ -12,9 +12,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --config vite.server.config.ts",
+    "start": "node server.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "TZ=Europe/Stockholm node --experimental-strip-types --test tests/*.test.ts"
+    "test": "TZ=Europe/Stockholm node --experimental-strip-types --test tests/*.test.ts",
+    "test:server": "node --test tests/server-start.test.mjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

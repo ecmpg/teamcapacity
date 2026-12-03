@@ -3,8 +3,7 @@
 **See who works on what, and how full everyone's plate is.** Team capacity is a planner for
 research groups and other small teams: people, research projects and activities (teaching,
 supervision, networking), who is on what, with involvement, tasks, milestones and deadlines. It
-is a single HTML file that runs in your browser: no installation, no account, no server, and your
-data stays on your own computer.
+can run as a single offline HTML file, or on a self-hosted server for a shared live workspace.
 
 [![Tests](https://github.com/rtomkowski/teamcapacity/actions/workflows/tests.yml/badge.svg)](https://github.com/rtomkowski/teamcapacity/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -51,9 +50,36 @@ data stays on your own computer.
 
 The [user guide](https://rtomkowski.github.io/teamcapacity/guide.html) explains everything.
 
-**Privacy:** teams are stored in your browser and in the files you save. The only network request
-is the optional weather on Home (off until you pick a place), which sends that place to
-Open-Meteo and nothing else. The online version is the same file and never stores your data.
+**Privacy:** in offline mode teams are stored in your browser and files you save. In self-hosted
+mode all teams are sent to your server and available to everyone with access. Optional weather
+sends the chosen place to Open-Meteo. The public online version stores data only in your browser.
+
+## Host a shared workspace
+
+On a persistent server with Node.js 20.19+ (20.x) or 22.12+:
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+The server listens on `127.0.0.1:3000`. Put it behind an HTTPS reverse proxy that **authenticates
+and authorizes every request**, including `/api/workspace`, and preserves the `Host` header. The
+app itself has no login or per-user permissions: anyone who can reach it can read, replace or
+delete all teams. Do not expose it directly to the internet. Set `PORT`, `HOST`, or `DATA_FILE`
+as needed; the default data file is `data/workspace.json`. Use a persistent writable disk, run
+only one server process per data file, and back up that file regularly. Do not edit the file
+while the server is running. Run `npm run build` after updating the code and before starting the
+server: it creates both the web app and the server's JavaScript data validation module.
+
+Everyone using the server URL shares one workspace. Changes normally appear within a few seconds;
+sync pauses while a dialog is open to protect unfinished edits. Concurrent changes to the same
+record keep one version and set the other aside in Settings, Data and backups. If disconnected,
+keep the tab open until it says **Saved to server**, or download a backup; a local recovery copy
+is also retained for a reload in that tab. Browser storage is not a substitute for backups.
+Existing local-only data is not uploaded automatically: export an all-teams JSON backup from the
+old app, then import it in the server app (this replaces the shared workspace).
 
 ## For developers
 
@@ -70,10 +96,12 @@ website/      the GitHub Pages site (built by scripts/build_site.py)
 ```
 
 ```
-npm ci                              # Node.js 22.18 or newer
+npm ci                              # Node.js 20.19+ (20.x) or 22.12+; tests need 22.18+
 npm run dev                         # development server on 127.0.0.1
 npm test                            # the test suite
-npm run build                       # dist/index.html, the whole app in one file
+npm run build                       # dist/index.html and the server validation module
+npm run test:server                 # check server startup after building
+npm start                           # serve a shared workspace on 127.0.0.1:3000
 node scripts/screenshots.cjs        # screenshots of the demo teams into docs/images (Playwright)
 python3 scripts/build_site.py       # website/ with the app, guide, guide PDF and ZIP (pandoc, Playwright)
 ```
